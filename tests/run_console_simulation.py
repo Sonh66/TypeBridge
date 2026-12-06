@@ -52,8 +52,11 @@ try:
             detected=any(label in hint for hint in hints)
             held=[key for key in (0x10,0x11,0x12) if w.u.GetAsyncKeyState(key)&0x8000]
             item=dict(name=label,simulated_process_name=process_name,passed=actual==sample and detected and before==after and not held,expected=sample,actual=actual,detected=detected,ime_before=before,ime_after=after,modifiers_still_held=held,status=status,real_client_tested=False)
+            if process_name=='vmware':
+                item.update(name='VMware_without_endpoint_explicit_refusal',expected='',passed=actual=='' and 'VMware 连接' in status,meaning='Connection requirement only; not successful guest input')
             results.append(item)
-            print(('PASS ' if item['passed'] else 'FAIL ')+label+' simulated console receiver',flush=True)
+            description='VMware connection-required refusal (simulated)' if process_name=='vmware' else label+' simulated console receiver'
+            print(('PASS ' if item['passed'] else 'FAIL ')+description,flush=True)
             if not item['passed']:print(json.dumps(item,ensure_ascii=True),flush=True)
         finally:
             if app:app.close()

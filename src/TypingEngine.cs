@@ -44,12 +44,12 @@ namespace TypeBridge
             if(desktop==IntPtr.Zero) throw new InvalidOperationException("当前输入桌面不可访问，已停止。");
             Native.CloseDesktop(desktop);
         }
-        internal static string CheckTarget(IntPtr target)
+        internal static string CheckTarget(IntPtr target,bool nativeInput=true)
         {
             Guard(target);
             uint pid; Native.GetWindowThreadProcessId(target,out pid);
             if(pid==(uint)Process.GetCurrentProcess().Id) throw new InvalidOperationException("请点击其他应用的输入框，不能向本工具自身输入。");
-            if(Native.Integrity(pid)>Native.Integrity((uint)Process.GetCurrentProcess().Id)) throw new InvalidOperationException("目标窗口权限更高。请使用相同权限运行本工具，当前未发送。");
+            if(nativeInput && Native.Integrity(pid)>Native.Integrity((uint)Process.GetCurrentProcess().Id)) throw new InvalidOperationException("目标窗口权限更高。请使用相同权限运行本工具，当前未发送。");
             StringBuilder sb=new StringBuilder(512); Native.GetWindowText(target,sb,sb.Capacity); return sb.ToString();
         }
         private static bool IsDown(int key) { return (Native.GetAsyncKeyState(key)&0x8000)!=0; }

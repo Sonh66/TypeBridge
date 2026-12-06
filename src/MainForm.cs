@@ -21,7 +21,8 @@ namespace TypeBridge
         private readonly ComboBox source=new ComboBox(), hotkey=new ComboBox();
         private readonly NumericUpDown keyDelay=new NumericUpDown(), startDelay=new NumericUpDown(), lineDelay=new NumericUpDown();
         private readonly CheckBox newlines=new CheckBox(), tabs=new CheckBox(), append=new CheckBox();
-        private readonly Button read=new Button(), start=new Button(), pick=new Button(), stop=new Button();
+        private readonly Button read=new Button(), start=new Button(), pick=new Button(), stop=new Button(), vmware=new Button();
+        private RfbEndpoint vmwareEndpoint;
         private readonly ProgressBar progress=new ProgressBar();
         private readonly NotifyIcon tray=new NotifyIcon();
         private readonly TypingEngine engine=new TypingEngine();
@@ -47,7 +48,16 @@ namespace TypeBridge
             var top=Flow();
             source.Name="Source"; source.DropDownStyle=ComboBoxStyle.DropDownList; source.Width=180; source.Items.AddRange(new object[]{"从剪贴板直接输入","从下方预览框输入"});
             read.Text="读取剪贴板"; read.AutoSize=true; read.Height=32; read.Click+=delegate { CapturePreview(); };
-            top.Controls.Add(source); top.Controls.Add(read); layout.Controls.Add(top,0,1);
+            vmware.Text="VMware 连接…"; vmware.AutoSize=true; vmware.Height=32;
+            vmware.Click+=delegate {
+                using(var dialog=new VmwareConnectionDialog(vmwareEndpoint)) {
+                    DialogResult result=dialog.ShowDialog(this);
+                    if(result==DialogResult.OK) vmwareEndpoint=dialog.Endpoint;
+                    else if(result==DialogResult.Abort) vmwareEndpoint=null;
+                    UpdateHint();
+                }
+            };
+            top.Controls.Add(source); top.Controls.Add(read); top.Controls.Add(vmware); layout.Controls.Add(top,0,1);
             count.Text="预览 / 可编辑"; count.AutoSize=true; layout.Controls.Add(count,0,2);
             preview.Name="Preview"; preview.AccessibleName="输入文字预览"; preview.Multiline=true; preview.AcceptsReturn=true; preview.AcceptsTab=true;
             preview.ScrollBars=ScrollBars.Both; preview.WordWrap=false; preview.Dock=DockStyle.Fill; preview.Font=new Font("Consolas",11F);
@@ -107,7 +117,7 @@ namespace TypeBridge
         private void SetupNumber(NumericUpDown n,string name,int min,int max,int value) { n.Name=name; n.AccessibleName=name; n.Minimum=min; n.Maximum=max; n.Value=value; n.Width=78; n.ValueChanged+=delegate { SaveSettings(); }; }
         private static void AddNumber(FlowLayoutPanel row,string title,NumericUpDown n) { row.Controls.Add(new Label { Text=title,AutoSize=true,Padding=new Padding(0,5,0,0) }); row.Controls.Add(n); }
         private void Status(string text,bool error) { status.Text=text; status.ForeColor=error?Color.FromArgb(160,30,30):SystemColors.ControlText; }
-        private void UpdateHint() { hint.Text="自动识别目标。VNC 内再开虚拟机时，请先点入最内层输入框；保留换行会按回车。"; }
+        private void UpdateHint() { hint.Text=vmwareEndpoint==null?"自动识别目标。VMware 请先设置宿主机内置 VNC 连接；VNC 内再开虚拟机请点入最内层输入框。":"VMware 直连目标："+vmwareEndpoint.ServerName+"。点击 VMware / VNC 窗口时会发送到这台虚拟机，请确认最内层输入位置。"; }
         private void Restore() { Show(); WindowState=FormWindowState.Normal; Activate(); }
         private void RegisterShortcut()
         {
@@ -160,7 +170,7 @@ namespace TypeBridge
         }
         private void LockControls(bool locked)
         {
-            foreach(Control c in new Control[]{source,hotkey,keyDelay,startDelay,lineDelay,newlines,tabs,append,preview,read,start,pick}) c.Enabled=!locked;
+            foreach(Control c in new Control[]{source,hotkey,keyDelay,startDelay,lineDelay,newlines,tabs,append,preview,read,start,pick,vmware}) c.Enabled=!locked;
             stop.Enabled=locked;
         }
         private async Task BeginRun(bool chooseClick)
@@ -195,14 +205,27 @@ namespace TypeBridge
                 if(selected!=IntPtr.Zero) await Task.Delay(100,token);
                 token.ThrowIfCancellationRequested();
                 IntPtr target=selected==IntPtr.Zero?Native.GetForegroundWindow():selected;
-                string title=TypingEngine.CheckTarget(target);
                 TargetProfile profile=TargetProfile.Inspect(target);
+                bool direct=vmwareEndpoint!=null && (profile.IsVmware||profile.IsVnc);
+                string title=TypingEngine.CheckTarget(target,!direct);
+                if(profile.IsVmware && !direct) throw new InvalidOperationException("VMware 原生控制台可能不接收 Windows 模拟按键。请点「VMware 连接…」设置这台虚拟机的宿主机内置 VNC 接口，当前未发送。");
+                if(direct) RfbKeyboardClient.GuardTarget(target,vmwareEndpoint.ServerName,profile.IsVmware);
                 hint.Text="已识别："+profile.Name+"。请在完成后核对目标文字。";
+                if(direct) hint.Text="VMware 内置 VNC 直连："+vmwareEndpoint.ServerName+"。仅英文数字和 ASCII 标点已验证；中文尚未实现。";
                 Status("向「"+title+"」提交按键；接收端内容尚未核对。",false);
-                SendReport report=await Task.Run(async delegate { return await engine.SendAsync(text,target,options,token,delegate(int done,int total) {
+                Action<int,int> onProgress=delegate(int done,int total) {
                     if(IsDisposed || !IsHandleCreated) return;
                     BeginInvoke(new Action(delegate { progress.Maximum=Math.Max(1,total); progress.Value=Math.Min(done,progress.Maximum); status.Text="已提交 "+done+" / "+total+" 个字符；尚未核对接收端。"; }));
-                }).ConfigureAwait(false); });
+                };
+                SendReport report;
+                if(direct) {
+                    RfbKeyboardClient.ValidateText(TypingEngine.Normalize(text,options));
+                    using(var client=new RfbKeyboardClient()) {
+                        await client.ConnectAsync(vmwareEndpoint,token);
+                        if(client.ServerName!=vmwareEndpoint.ServerName) throw new InvalidOperationException("VNC 接口的虚拟机名称发生变化，未发送。请重新设置连接。");
+                        report=await client.SendTextAsync(text,options,token,onProgress,delegate { RfbKeyboardClient.GuardTarget(target,vmwareEndpoint.ServerName,profile.IsVmware); });
+                    }
+                } else report=await Task.Run(async delegate { return await engine.SendAsync(text,target,options,token,onProgress).ConfigureAwait(false); });
                 string partial=report.PartialStroke?" 最后一次按键可能已到达目标。":"";
                 if(report.Outcome=="failed") Status("已停止："+report.Error+"（完整提交 "+report.Submitted+"）"+partial,true);
                 else if(report.Outcome=="cancelled") Status("已取消。完整提交 "+report.Submitted+" / "+report.Total+" 个字符。"+partial,false);

@@ -6,6 +6,7 @@ No claim of actual VMware/Hyper-V/VirtualBox guest testing is made.
 """
 from datetime import datetime, timezone
 import json
+import hashlib
 from pathlib import Path
 import queue
 import time
@@ -149,7 +150,7 @@ def main():
         inner_server.shutdown();inner_server.server_close()
         if original is None:t.SETTINGS.unlink(missing_ok=True)
         else:t.SETTINGS.write_bytes(original)
-        report=dict(timestamp=datetime.now(timezone.utc).isoformat(),scope='real production source and two independent noVNC/RFB hops; intermediate Windows/VM keyboard is simulated',
+        report=dict(binary_sha256=hashlib.sha256((t.ROOT/'dist/TypeBridge.exe').read_bytes()).hexdigest(),timestamp=datetime.now(timezone.utc).isoformat(),scope='real production source and two independent noVNC/RFB hops; intermediate Windows/VM keyboard is simulated',
             source='actual production preview UI',system_clipboard_tested=False,real_remote_windows_tested=False,real_nested_hypervisor_tested=False,
             environment=environment,tests=results,page_errors=page_errors,error=error,status='finished' if not error else 'incomplete')
         (t.ART/'nested-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

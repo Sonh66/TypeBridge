@@ -21,7 +21,15 @@ python tests/run_dynamic.py --preview-only --novnc-only
 python tests/run_nested_dynamic.py
 ```
 
-`run-routing.ps1` 执行生产目标识别与事件规划逻辑，独立解码扫描码并比对结果，不调用 SendInput。`run_console_simulation.py` 将本测试接收器编译成带常见客户端进程名的测试二进制，用真实 SendInput 验证自动识别、扫描码、按键释放和宿主输入法状态恢复。它们仍然是明确标识的独立 Windows 测试接收器，**不是真实 VMware、VirtualBox、Hyper-V 或原生 VNC 软件**。窗口标题始终为 TypeBridge Test Receiver，报告也明确标记 `actual_virtual_machines_tested=false`。
+`run-routing.ps1` 执行生产目标识别与事件规划逻辑，独立解码扫描码并比对结果，不调用 SendInput。`run_console_simulation.py` 将本测试接收器编译成带常见客户端进程名的测试二进制，用真实 SendInput 验证自动识别、扫描码、按键释放和宿主输入法状态恢复。1.4.0 的模拟 VMware 用例改为检查没有直连配置时明确拒绝，不再表示成功键入。它们仍然是明确标识的独立 Windows 测试接收器，**不是真实 VMware、VirtualBox、Hyper-V 或原生 VNC 软件**。窗口标题始终为 TypeBridge Test Receiver，报告也明确标记 `actual_virtual_machines_tested=false`。
+
+## 实际 VMware 测试
+
+`prepare_real_vmware.py` 只在 `tests/artifacts/real-vmware/` 生成无硬盘、无网卡的独立 BIOS 测试虚拟机和 1.44MB 软盘接收器。内置 VNC 仅监听回环地址，随机密码只写入被忽略的本地配置。用安装的 `vmrun.exe` 启动这台测试 VM，并打开它的 VMware 窗口，再运行 `python tests/run_real_vmware.py`。
+
+测试通过真实产品的预览框、连接设置及开始/停止按钮，使用产品 RFB 客户端发送按键；从实际来宾的 COM1 日志读取接收值逐字比对。包含英文数字、ASCII 标点、大小写、多行、Tab 展开、停止按钮、Shift 释放、目标窗口名称检查和错误密码。中文拒绝用例只证明整段未发送，不表示中文支持；来宾也不是 Windows。测试结束只关闭这台独立测试 VM，不能关闭或改动用户原有虚拟机。
+
+`probe_vmware_rfb.py` 是独立 Python 参考客户端，`probe_real_vmware_gui.py` 用来复现原生 MKS 不接收 1.3.0 模拟按键的问题；后者须配合 1.3.0 可执行文件运行，不能用于判定 1.4.0 直连。生产验证报告为 `artifacts/real-vmware/production-report.json`，不得把 BIOS 来宾通过写成 Windows 来宾通过。
 
 `--preview-only` 只验证实际的预览框来源，不能替代系统剪贴板验证。`--novnc-only` 单独运行生产 SendInput 到 noVNC 的完整链路。相应报告分别为 `preview-report.json` 与 `novnc-report.json`。
 
@@ -41,7 +49,7 @@ python tests/run_nested_dynamic.py
 
 报告为 `artifacts/nested-report.json`，每个用例的两端原始按键事件与中间转发记录在 `artifacts/nested/`。
 
-测试会暂时切换前台窗口、使用键盘鼠标和剪贴板，请暂时停止手动操作。所有输入样例以 `TBTEST:` 开头。独立接收器会尝试保留原剪贴板的可读取格式；仅当测试结束时剪贴板仍以测试前缀开头才恢复。
+测试会暂时切换前台窗口、使用键盘鼠标和剪贴板，请暂时停止手动操作。本机/noVNC 回归输入样例以 `TBTEST:` 开头，隔离 VMware 测试使用独立固定样例。独立接收器会尝试保留原剪贴板的可读取格式；仅当测试结束时剪贴板仍以测试前缀开头才恢复。
 
 ## 判定依据
 

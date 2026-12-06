@@ -4,6 +4,7 @@ Requires an unlocked interactive Windows desktop. Tests temporarily use focus
 and clipboard. Test receiver restores the clipboard formats it could snapshot.
 """
 import argparse
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -321,7 +322,7 @@ def main():
             SETTINGS.unlink(missing_ok=True)
         else:
             SETTINGS.write_bytes(original_settings)
-        report=dict(timestamp=datetime.now(timezone.utc).isoformat(),scope='actual Windows receiver + official noVNC / simulated RFB endpoint',source='preview' if PREVIEW_ONLY else 'system clipboard',system_clipboard_tested=not PREVIEW_ONLY and bool(RESULTS),real_remote_windows_tested=False,environment=environment,status='blocked' if error and not RESULTS else 'finished',noVNC_commit='6f686ebc7c14b6009119d492778a7193d5f19c3d',tests=RESULTS,error=error)
+        report=dict(binary_sha256=hashlib.sha256((ROOT/'dist/TypeBridge.exe').read_bytes()).hexdigest(),timestamp=datetime.now(timezone.utc).isoformat(),scope='actual Windows receiver + official noVNC / simulated RFB endpoint',source='preview' if PREVIEW_ONLY else 'system clipboard',system_clipboard_tested=not PREVIEW_ONLY and bool(RESULTS),real_remote_windows_tested=False,environment=environment,status='blocked' if error and not RESULTS else 'finished',noVNC_commit='6f686ebc7c14b6009119d492778a7193d5f19c3d',tests=RESULTS,error=error)
         report_path=ART/('novnc-report.json' if args.novnc_only else 'preview-report.json' if PREVIEW_ONLY else 'report.json')
         report_path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
         print('REPORT '+str(report_path),flush=True)
