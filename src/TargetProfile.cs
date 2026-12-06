@@ -23,14 +23,15 @@ namespace TypeBridge
             if(p=="vmware"||p=="vmplayer"||p=="vmrc"||p=="vmware-remotemks"||c=="vmuiframe") name="VMware";
             else if(p=="virtualboxvm"||p=="virtualbox") name="VirtualBox";
             else if(p=="vmconnect") name="Hyper-V";
-            else if(p=="vncviewer"||p=="tvnviewer"||p=="vncviewer64"||p=="uvnc"||p=="ultravnc"||p=="turbovnc") name="VNC";
+            else if(p=="vncviewer"||p=="tvnviewer"||p=="vncviewer64"||p=="uvnc"||p=="ultravnc"||p=="turbovnc")
+                return new TargetProfile { Name="VNC（逐层按键转发）",IsConsole=true,MinimumDelayMs=50,KeyHoldMs=20 };
             else if(p.StartsWith("qemu-system-")||p=="remote-viewer"||p=="virt-viewer") name="QEMU / SPICE";
             else if(p=="prl_client_app") name="Parallels";
             if(name!=null) return new TargetProfile { Name=name,IsConsole=true,MinimumDelayMs=30,KeyHoldMs=10 };
             if(p=="mstsc"||p=="msrdc"||c=="tscshellcontainerclass") return new TargetProfile { Name="远程桌面",IsRemoteDesktop=true,MinimumDelayMs=20 };
             bool browser=p=="msedge"||p=="chrome"||p=="firefox"||p=="brave"||p=="opera"||p=="vivaldi"||c.StartsWith("chrome_widgetwin_");
             if(browser && (t.Contains("novnc")||t.Contains("vnc")||t.Contains("proxmox")||t.Contains("vsphere")||t.Contains("vmware")||t.Contains("virtual machine console")||t.Contains("kvm console")))
-                return new TargetProfile { Name="网页虚拟机控制台",IsConsole=true,MinimumDelayMs=30,KeyHoldMs=10 };
+                return new TargetProfile { Name="网页虚拟机控制台（逐层按键转发）",IsConsole=true,MinimumDelayMs=50,KeyHoldMs=20 };
             return new TargetProfile { Name=browser?"浏览器":"应用窗口" };
         }
 

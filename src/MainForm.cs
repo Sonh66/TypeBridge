@@ -107,7 +107,7 @@ namespace TypeBridge
         private void SetupNumber(NumericUpDown n,string name,int min,int max,int value) { n.Name=name; n.AccessibleName=name; n.Minimum=min; n.Maximum=max; n.Value=value; n.Width=78; n.ValueChanged+=delegate { SaveSettings(); }; }
         private static void AddNumber(FlowLayoutPanel row,string title,NumericUpDown n) { row.Controls.Add(new Label { Text=title,AutoSize=true,Padding=new Padding(0,5,0,0) }); row.Controls.Add(n); }
         private void Status(string text,bool error) { status.Text=text; status.ForeColor=error?Color.FromArgb(160,30,30):SystemColors.ControlText; }
-        private void UpdateHint() { hint.Text="自动识别目标。虚拟机需先点入内部输入框；保留换行会按回车。"; }
+        private void UpdateHint() { hint.Text="自动识别目标。VNC 内再开虚拟机时，请先点入最内层输入框；保留换行会按回车。"; }
         private void Restore() { Show(); WindowState=FormWindowState.Normal; Activate(); }
         private void RegisterShortcut()
         {

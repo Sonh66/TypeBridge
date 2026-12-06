@@ -73,6 +73,17 @@ internal static class AutoRoutingTests
                 Assert(Decode(TypingEngine.Plan(sample,profile,layout,false,CancellationToken.None),layout,false)==sample,"noVNC plan mismatch");
             });
         }
+        Test("vnc_conservative_timing_without_inner_vm_detection",delegate {
+            foreach(string process in new[]{"vncviewer","tvnviewer","vncviewer64"}) {
+                var p=TargetProfile.Detect(process,"remote Windows","");
+                Assert(p.IsConsole && p.KeyHoldMs>=20 && p.MinimumDelayMs>=50,"Outer VNC lacks multi-hop timing");
+                Assert(Decode(TypingEngine.Plan(sample,p,layout,false,CancellationToken.None),layout,false)==sample,"Outer VNC key plan changes text");
+            }
+        });
+        Test("novnc_conservative_timing_without_inner_vm_detection",delegate {
+            var p=TargetProfile.Detect("msedge","remote Windows - noVNC","Chrome_WidgetWin_1");
+            Assert(p.IsConsole && p.KeyHoldMs>=20 && p.MinimumDelayMs>=50,"Outer noVNC lacks multi-hop timing");
+        });
         Test("local_mixed_unicode_auto",delegate {
             var p=TargetProfile.Detect("notepad","notes",""); string text="Hello 中文，Ω 😀";
             var plan=TypingEngine.Plan(text,p,layout,false,CancellationToken.None);
