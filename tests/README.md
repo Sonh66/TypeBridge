@@ -37,7 +37,7 @@ python tests/run_nested_dynamic.py
 
 第一跳使用产品实际 SendInput；中间 Windows/虚拟机键盘边界**由 CDP 模拟**，最终接收器仍为测试服务。没有安装实际来宾操作系统或运行对应厂商的虚拟化软件。报告明确记录 `real_remote_windows_tested=false`、`real_nested_hypervisor_tested=false`，不能据此宣称真实嵌套客户端已兼容。
 
-覆盖英文、标点、多行、Tab、Esc 停止源头、焦点变化停止、中文零部分输入拒绝，以及故意丢一个按键后验证能否发现不一致。取消后允许已经发出的事件排空；网络途中已有的按键无法撤回。故障注入检查通过表示**测试验证器发现了缺字**，不表示产品具有通用远端回读能力。
+覆盖英文、标点、多行、Tab、Esc 停止源头、焦点变化停止、支持 Unicode 的模拟中间边界上的中文转发，以及故意丢一个按键后验证能否发现不一致。取消后允许已经发出的事件排空；网络途中已有的按键无法撤回。故障注入检查通过表示**测试验证器发现了缺字**，不表示产品具有通用远端回读能力。
 
 报告为 `artifacts/nested-report.json`，每个用例的两端原始按键事件与中间转发记录在 `artifacts/nested/`。
 
@@ -59,4 +59,6 @@ python tests/protocol_smoke.py
 
 此脚本在无头 Edge 中，通过 Playwright **模拟浏览器键盘事件**，验证 noVNC 客户端和 RFB 测试服务本身工作正常。报告为 `artifacts/protocol-smoke.json`。它不调用产品 SendInput，不读取系统剪贴板，不能证明产品已实现键盘注入，不能替代前两项测试。
 
-测试工具依赖不影响 TypeBridge 程序本身。程序运行只需要 Windows 的 .NET Framework 4.x。报告中的“拒绝中文且零部分输入”通过，只说明没有静默丢字，**不表示控制台中文支持通过**。
+测试工具依赖不影响 TypeBridge 程序本身。程序运行只需要 Windows 的 .NET Framework 4.x。历史版本报告里的中文拒绝检查不能当作中文支持；1.3.0 的正式中文检查必须从接收端读回“签退二维码，中文输入！”并逐字比对。
+
+`probe_unicode_transport.py` 是不带产品浏览器松键补偿的底层诊断，用于复现普通 SendInput 对全角标点的失败路径；它的结果不能替代 `run_dynamic.py` 对完整产品路径的中文验证。

@@ -36,6 +36,12 @@ class NestedKeyRelay:
         }
         if keysym in special:
             return special[keysym]
+        if keysym & 0xff000000 == 0x01000000:
+            cp=keysym & 0x00ffffff
+            if cp<=0x10ffff:
+                # Simulated remote Windows preserves the received Unicode key.
+                # This models a Unicode-capable boundary, not raw-only VMware.
+                return chr(cp), '', 231, 0, 0
         if not 32 <= keysym < 127:
             raise ValueError('Simulated US keyboard cannot map RFB keysym %s' % keysym)
         key = chr(keysym)
@@ -48,7 +54,6 @@ class NestedKeyRelay:
             digit = str(shifted_digits.index(key))
             return key, 'Digit' + digit, ord(digit), 0, 0
         pairs = [
-            (' `', 'Space', 32),  # Space is handled separately from backquote.
             ('-_' , 'Minus', 189), ('=+', 'Equal', 187),
             ('[{', 'BracketLeft', 219), (']}', 'BracketRight', 221),
             ('\\|', 'Backslash', 220), (';:', 'Semicolon', 186),
@@ -57,7 +62,7 @@ class NestedKeyRelay:
         ]
         if key == ' ':
             return key, 'Space', 32, 0, 0
-        for chars, code, vk in pairs[1:]:
+        for chars, code, vk in pairs:
             if key in chars:
                 return key, code, vk, 0, 0
         raise ValueError('Unmapped printable key %r' % key)

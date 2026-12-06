@@ -109,7 +109,6 @@ namespace TypeBridge
                         }
                     }
                     if(events==null) {
-                        if(profile.IsConsole) throw new InvalidOperationException("已识别「"+profile.Name+"」，第 "+(i+1)+" 个字符 U+"+((int)c).ToString("X4")+" 无法通过当前键盘布局输入。该控制台未验证支持此类文字，整段未发送。中文需要远端文字输入支持。");
                         unicode=true;
                         if(char.IsHighSurrogate(c)) {
                             if(i+1>=text.Length||!char.IsLowSurrogate(text[i+1])) throw new InvalidOperationException("无效的 Unicode 代理对。");
@@ -124,9 +123,19 @@ namespace TypeBridge
             }
             return plan;
         }
-        private static async Task SendStroke(Stroke stroke,int holdMs,IntPtr target,CancellationToken token)
+        private static async Task SendStroke(Stroke stroke,TargetProfile profile,IntPtr target,CancellationToken token)
         {
-            if(holdMs<=0 || stroke.Unicode) { Native.Send(stroke.Events); return; }
+            int holdMs=profile.KeyHoldMs;
+            IntPtr eventWindow=IntPtr.Zero,layout=IntPtr.Zero;
+            if(profile.BrowserConsole) {
+                uint pid; uint thread=Native.GetWindowThreadProcessId(target,out pid);
+                var info=new Native.GuiThreadInfo { size=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GuiThreadInfo)) };
+                if(Native.GetGUIThreadInfo(thread,ref info)) eventWindow=info.focus;
+                layout=Native.GetKeyboardLayout(thread);
+            }
+            // BMP Unicode key-down/up also needs spacing in browser consoles.
+            // Keep surrogate pairs together so a local text receiver can join them.
+            if(holdMs<=0 || (stroke.Unicode && stroke.Events.Length>2)) { Native.Send(stroke.Events); return; }
             int split=0;
             while(split<stroke.Events.Length && (stroke.Events[split].data.key.flags&2)==0) split++;
             if(split==0||split==stroke.Events.Length) throw new InvalidOperationException("键盘事件序列无效，已停止。");
@@ -137,6 +146,24 @@ namespace TypeBridge
                 // Key-up must also be sent after focus changes or cancellation,
                 // so neither the letter nor a modifier stays logically held.
                 Native.Send(up);
+                // Some browsers lose the packet release for fullwidth symbols.
+                // Explicitly release the logical VK_PACKET key as well.
+                bool lostFocus=Native.GetForegroundWindow()!=target;
+                if(profile.BrowserConsole && (stroke.Unicode||lostFocus)) {
+                    foreach(var release in up) {
+                        bool unicode=(release.data.key.flags&4)!=0;
+                        bool extended=(release.data.key.flags&1)!=0;
+                        uint scan=unicode?0u:release.data.key.scan;
+                        uint vk=unicode?0xE7u:Native.MapVirtualKeyEx(scan|(extended?0xE000u:0u),3,layout);
+                        if(vk==0xA0||vk==0xA1) vk=0x10;
+                        if(vk==0xA2||vk==0xA3) vk=0x11;
+                        if(vk==0xA4||vk==0xA5) vk=0x12;
+                        uint param=0xC0000001u|(scan<<16)|(extended?0x01000000u:0);
+                        if(eventWindow==IntPtr.Zero||vk==0||!Native.PostMessage(eventWindow,vk==0x12?0x105u:0x101u,new IntPtr(vk),new IntPtr(unchecked((int)param))))
+                            throw new InvalidOperationException("浏览器按键松开消息失败，已停止。");
+                    }
+                    if(lostFocus) Native.PostMessage(eventWindow,8,Native.GetForegroundWindow(),IntPtr.Zero);
+                }
             }
         }
         public async Task<SendReport> SendAsync(string text,IntPtr target,TypingOptions options,CancellationToken token,Action<int,int> progress)
@@ -157,13 +184,15 @@ namespace TypeBridge
                 if(normalized.Length==0) throw new InvalidOperationException("没有可输入的文字。");
                 List<Stroke> plan=Plan(normalized,profile,layout,caps,token); result.Total=plan.Count;
                 foreach(Stroke item in plan) { if(item.Unicode) result.UnicodeCharacters++; else result.PhysicalCharacters++; }
+                if(profile.IsConsole && result.UnicodeCharacters>0)
+                    result.Warning="已自动尝试中文/Unicode 文字输入，远端接收结果尚未核实。";
                 if(profile.IsConsole) ime=ImeScope.Prepare(target);
                 foreach(Stroke stroke in plan) {
                     token.ThrowIfCancellationRequested(); Guard(target);
                     if(Native.GetKeyboardLayout(thread)!=layout||((Native.GetKeyState(0x14)&1)!=0)!=caps) throw new InvalidOperationException("键盘布局或 CapsLock 状态发生变化，已停止。");
                     if(IsDown(0x10)||IsDown(0x11)||IsDown(0x12)||IsDown(0x5B)||IsDown(0x5C)) throw new InvalidOperationException("检测到外部修饰键，已停止。");
                     sentAny=true;
-                    try { await SendStroke(stroke,profile.KeyHoldMs,target,token).ConfigureAwait(false); }
+                    try { await SendStroke(stroke,profile,target,token).ConfigureAwait(false); }
                     catch { result.PartialStroke=true; throw; }
                     result.Submitted++;
                     if(progress!=null && (result.Submitted%8==0 || result.Submitted==result.Total)) progress(result.Submitted,result.Total);
@@ -175,7 +204,14 @@ namespace TypeBridge
                 result.Outcome="submitted";
             } catch(OperationCanceledException) { result.Outcome="cancelled"; }
             catch(Exception ex) { result.Outcome="failed"; result.Error=ex.Message; }
-            finally { if(sentAny) Native.ReleaseModifiers(); if(ime!=null) { ime.Dispose(); result.Warning=ime.RestoreWarning; } result.ElapsedMs=clock.ElapsedMilliseconds; }
+            finally {
+                if(sentAny) Native.ReleaseModifiers();
+                if(ime!=null) {
+                    ime.Dispose();
+                    if(!String.IsNullOrEmpty(ime.RestoreWarning)) result.Warning=(result.Warning??"")+" "+ime.RestoreWarning;
+                }
+                result.ElapsedMs=clock.ElapsedMilliseconds;
+            }
             return result;
         }
     }

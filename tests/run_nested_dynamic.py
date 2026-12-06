@@ -57,6 +57,11 @@ def main():
                 page.wait_for_function('window.connected===true', timeout=15000)
             outer.evaluate("document.title='TypeBridge nested outer noVNC'")
             inner.evaluate("document.title='Simulated innermost VM console - noVNC'")
+            # Playwright normally emulates focused pages even when the native
+            # window is inactive. Honor actual OS focus here so noVNC's real
+            # window-blur key-release handler runs, as it does for users.
+            outer_cdp=outer.context.new_cdp_session(outer)
+            outer_cdp.send('Emulation.setFocusEmulationEnabled',{'enabled':False})
             inner.locator('#screen canvas').click(position={'x':100,'y':100})
             outer_window = w.find_title('TypeBridge nested outer noVNC', prefix=True)
             cdp = inner.context.new_cdp_session(inner)
@@ -89,9 +94,12 @@ def main():
                             elif action=='focus': w.focus(app.hwnd)
                             triggered=True
                         status = app.status()
-                        if terminal(status) and pending.empty() and time.monotonic()-last_event>.4:
+                        if (terminal(status) and pending.empty() and time.monotonic()-last_event>.8
+                                and not held_keysyms(outer_state.snapshot()['events'])
+                                and not held_keysyms(inner_state.snapshot()['events'])):
                             break
                     else:
+                        (artifact/(name+'-timeout-events.json')).write_text(json.dumps(dict(outer=outer_state.snapshot(),relay=relay.events,inner=inner_state.snapshot(),foreground_class=w.class_name(w.u.GetForegroundWindow()) if w.u.GetForegroundWindow() else None),indent=2),encoding='utf-8')
                         raise TimeoutError('Nested forwarding did not settle: '+app.status())
                     actual = inner_state.snapshot()
                     outer_actual = outer_state.snapshot()
@@ -99,6 +107,7 @@ def main():
                         outer_event_count=len(outer_actual['events']),inner_event_count=len(actual['events']),
                         outer_text=outer_actual['text'],relay_event_count=len(relay.events),
                         relay_held_codes=sorted(relay.held_codes),final_held_keysyms=held_keysyms(actual['events']),
+                        outer_dom_focus_at_end=outer.evaluate('document.hasFocus()'),
                         first_hop='production Win32 SendInput into visible official noVNC',
                         intermediate_hop='SIMULATED remote Windows keyboard using CDP Input.dispatchKeyEvent',
                         final_hop='independent official noVNC and RFB server; NOT a real VM')
@@ -112,9 +121,6 @@ def main():
                         reason='已取消' if action=='cancel' else '目标窗口已改变'
                         record['passed']=healthy and released and triggered and bool(actual['text']) and sample.startswith(actual['text']) and len(actual['text'])<len(sample) and reason in app.status()
                         record['meaning']='source stopped; already-transmitted events were allowed to drain'
-                    elif '中文' in sample:
-                        record['passed']=healthy and released and actual['text']=='' and outer_actual['text']=='' and '整段未发送' in app.status()
-                        record['meaning']='unsupported-text rejection; NOT Chinese support'
                     else:
                         record['passed']=healthy and released and actual['text']==sample and outer_actual['text']==sample and '请核对目标文字' in app.status()
                     results.append(record)
@@ -132,7 +138,7 @@ def main():
             run_case('nested_ascii_punctuation_multiline_tab',sample)
             run_case('nested_escape_stops_source','TBTEST: '+('Abc123_'*20),action='cancel')
             run_case('nested_focus_change_stops_source','TBTEST: '+('Abc123_'*20),action='focus')
-            run_case('nested_chinese_rejected_before_prefix','TBTEST: prefix 中文')
+            run_case('nested_chinese_unicode_capable_boundary','TBTEST: 签退二维码，中文输入！')
             run_case('nested_corruption_is_detected','TBTEST: before Z after',drop=ord('Z'))
             inner_browser.close(); outer_browser.close()
     except Exception as ex:

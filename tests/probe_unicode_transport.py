@@ -1,7 +1,8 @@
 """Observe real Unicode SendInput at an unmodified noVNC boundary.
 
-Diagnostic uses Native/ImeScope directly to explore a route the production app
-currently rejects. It does NOT label the diagnostic as a supported input path.
+Diagnostic uses Native/ImeScope directly and intentionally omits the production
+browser packet-release compensation. It does NOT label this raw diagnostic as
+a supported input path or replace the full production end-to-end tests.
 """
 from datetime import datetime,timezone
 import json
@@ -21,7 +22,7 @@ backup=t.SETTINGS.read_bytes() if t.SETTINGS.exists() else None
 compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 subprocess.run([str(compiler),'/nologo','/target:winexe','/codepage:65001','/r:System.Web.Extensions.dll','/out:'+str(out/'UnicodeTransportProbe.exe'),str(t.ROOT/'src/Native.cs'),str(t.ROOT/'src/ImeScope.cs'),str(t.ROOT/'tests/UnicodeTransportProbe.cs')],check=True)
 server,state=start_server()
-report={'real_vmware_tested':False,'production_app_chinese_enabled':False}
+report={'real_vmware_tested':False,'production_app_chinese_tested_by_this_probe':False}
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='msedge',headless=False)
@@ -41,9 +42,9 @@ try:
         sender=subprocess.Popen([str(out/'UnicodeTransportProbe.exe'),str(hwnd),str(out/'native-send.json')])
         sender.wait(timeout=10);time.sleep(.3)
         report['native_sender']=json.loads((out/'native-send.json').read_text(encoding='utf-8-sig'))
-        report['requested_chinese']='签退二维码'
+        report['requested_chinese']='签退二维码，中文输入！'
         report['received_after_unicode']=state.snapshot()['text']
-        report['chinese_arrived']=report['received_after_unicode']=='TBTEST: 签退二维码'
+        report['chinese_arrived']=report['received_after_unicode']=='TBTEST: 签退二维码，中文输入！'
         report['dom_events']=page.evaluate('window.probeEvents')
         report['rfb_events']=state.snapshot()['events']
         report['server_errors']=state.snapshot()['errors']

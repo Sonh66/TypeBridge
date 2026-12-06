@@ -207,7 +207,11 @@ namespace TypeBridge
                 if(report.Outcome=="failed") Status("已停止："+report.Error+"（完整提交 "+report.Submitted+"）"+partial,true);
                 else if(report.Outcome=="cancelled") Status("已取消。完整提交 "+report.Submitted+" / "+report.Total+" 个字符。"+partial,false);
                 else Status("已提交 "+report.Submitted+" 个字符。请核对目标文字；此状态不代表接收成功。",false);
-                if(!String.IsNullOrEmpty(report.Warning)) Status(status.Text+" "+report.Warning,true);
+                if(!String.IsNullOrEmpty(report.Warning)) {
+                    hint.Text=report.Warning;
+                    if(report.Outcome=="submitted") Status("已提交 "+report.Submitted+" 个字符（含自动文字事件）。请核对目标文字；接收结果未核实。",false);
+                    else Status(status.Text,true);
+                }
             } catch(OperationCanceledException) { Status("已取消，倒计时期间未发送按键。",false); }
             catch(Exception ex) { Status("未开始输入："+ex.Message,true); }
             finally { Finish(); }

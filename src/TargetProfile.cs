@@ -5,7 +5,8 @@ using System.Text;
 namespace TypeBridge
 {
     // A routing hint from the host window, not a claim about the guest's OS or
-    // keyboard layout. Unknown targets still use scan-code keys where possible.
+    // keyboard layout. Known consoles mix scan-code keys and Unicode text;
+    // ordinary windows use direct Unicode text events.
     internal sealed class TargetProfile
     {
         internal string Name;
@@ -13,6 +14,7 @@ namespace TypeBridge
         internal bool IsRemoteDesktop;
         internal int MinimumDelayMs;
         internal int KeyHoldMs;
+        internal bool BrowserConsole;
 
         internal static TargetProfile Detect(string processName,string title,string windowClass)
         {
@@ -31,7 +33,7 @@ namespace TypeBridge
             if(p=="mstsc"||p=="msrdc"||c=="tscshellcontainerclass") return new TargetProfile { Name="远程桌面",IsRemoteDesktop=true,MinimumDelayMs=20 };
             bool browser=p=="msedge"||p=="chrome"||p=="firefox"||p=="brave"||p=="opera"||p=="vivaldi"||c.StartsWith("chrome_widgetwin_");
             if(browser && (t.Contains("novnc")||t.Contains("vnc")||t.Contains("proxmox")||t.Contains("vsphere")||t.Contains("vmware")||t.Contains("virtual machine console")||t.Contains("kvm console")))
-                return new TargetProfile { Name="网页虚拟机控制台（逐层按键转发）",IsConsole=true,MinimumDelayMs=50,KeyHoldMs=20 };
+                return new TargetProfile { Name="网页虚拟机控制台（逐层按键转发）",IsConsole=true,BrowserConsole=true,MinimumDelayMs=50,KeyHoldMs=20 };
             return new TargetProfile { Name=browser?"浏览器":"应用窗口" };
         }
 

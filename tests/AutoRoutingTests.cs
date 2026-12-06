@@ -101,9 +101,13 @@ internal static class AutoRoutingTests
             Assert(p.IsRemoteDesktop && !p.IsConsole,"RDP incorrectly uses the console policy");
             Assert(Decode(TypingEngine.Plan("远程 Hello",p,layout,false,CancellationToken.None),layout,false)=="远程 Hello","RDP plan mismatch");
         });
-        Test("console_unsupported_text_is_rejected_before_sending",delegate {
-            try { TypingEngine.Plan("valid prefix 中文",TargetProfile.Detect("vmware","Guest",""),layout,false,CancellationToken.None); throw new Exception("Unmappable console text was accepted"); }
-            catch(InvalidOperationException ex) { Assert(ex.Message.Contains("整段未发送"),"Missing explicit rejection"); }
+        Test("console_chinese_automatically_uses_unicode_events",delegate {
+            foreach(string name in new[]{"vmware","VirtualBoxVM","vmconnect","vncviewer"}) {
+                string text="TBTEST: 签退二维码";
+                var plan=TypingEngine.Plan(text,TargetProfile.Detect(name,"Guest",""),layout,false,CancellationToken.None);
+                Assert(Decode(plan,layout,false)==text,"Mixed scan/Unicode events changed Chinese text");
+                Assert(plan.Exists(x=>x.Unicode) && plan.Exists(x=>!x.Unicode),"Console must automatically mix key and text events");
+            }
         });
         Test("capslock_scan_roundtrip",delegate {
             var plan=TypingEngine.Plan("aAbBzZ019!?",TargetProfile.Detect("vmconnect","Guest",""),layout,true,CancellationToken.None);

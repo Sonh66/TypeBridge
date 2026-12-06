@@ -263,13 +263,13 @@ def novnc_tests():
             finally:
                 app.close()
 
-            # Auto detection must reject unrepresentable console text before
-            # typing any prefix, rather than silently lose Chinese characters.
+            # Common Chinese must traverse the actual Unicode input route.
             app=App(KeyDelay=30)
             try:
-                state.reset(); sample='TBTEST: 中文😀'; set_sample(app,sample); focus_console(); w.hotkey(); status=app.done(); time.sleep(.3)
+                page.evaluate("window.unicodeProbe=[]; for(const type of ['keydown','keyup'])document.addEventListener(type,e=>window.unicodeProbe.push({type:e.type,key:e.key,code:e.code,keyCode:e.keyCode}),true)")
+                state.reset(); sample='TBTEST: 签退二维码，中文输入！'; set_sample(app,sample); focus_console(); w.hotkey(); status=app.done(); time.sleep(.3)
                 actual=state.snapshot()['text']
-                record('novnc_chinese_rejected_without_partial_input','',actual,ok=actual=='' and '整段未发送' in status,status=status,classification='unsupported-text rejection, not a claim of Chinese support',layer='simulated RFB endpoint, not remote Windows')
+                record('novnc_chinese_unicode_auto_input',sample,actual,status=status,classification='common BMP Chinese input route; actual VMware is not tested',layer='production SendInput through official noVNC to simulated RFB endpoint',dom_events=page.evaluate('window.unicodeProbe'))
             finally:
                 app.close()
             browser.close(); browser=None

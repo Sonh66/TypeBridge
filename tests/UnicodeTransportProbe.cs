@@ -5,8 +5,8 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using TypeBridge;
 
-// Diagnostic only. Do not replace the production console rejection with a
-// blind Unicode retry based on SendInput's return value.
+// Diagnostic direct SendInput only. It intentionally omits the production
+// browser packet-release compensation; API acceptance is not verification.
 internal static class UnicodeTransportProbe
 {
     [STAThread] private static void Main(string[] args)
@@ -14,7 +14,7 @@ internal static class UnicodeTransportProbe
         var report=new Dictionary<string,object>();
         try {
             IntPtr target=new IntPtr(Int64.Parse(args[0]));
-            string text="\u7b7e\u9000\u4e8c\u7ef4\u7801";
+            string text="\u7b7e\u9000\u4e8c\u7ef4\u7801\uff0c\u4e2d\u6587\u8f93\u5165\uff01";
             Thread.Sleep(300);
             if(Native.GetForegroundWindow()!=target) throw new Exception("Target is not focused");
             using(var ime=ImeScope.Prepare(target)) {

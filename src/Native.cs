@@ -42,6 +42,7 @@ namespace TypeBridge
         [DllImport("user32.dll",SetLastError=true)] internal static extern bool GetGUIThreadInfo(uint thread,ref GuiThreadInfo info);
         [DllImport("imm32.dll")] internal static extern IntPtr ImmGetDefaultIMEWnd(IntPtr window);
         [DllImport("user32.dll",SetLastError=true)] internal static extern IntPtr SendMessageTimeout(IntPtr window,uint message,IntPtr wParam,IntPtr lParam,uint flags,uint timeout,out IntPtr result);
+        [DllImport("user32.dll",SetLastError=true)] internal static extern bool PostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
         [DllImport("kernel32.dll",SetLastError=true)] internal static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
         [DllImport("kernel32.dll")] internal static extern bool CloseHandle(IntPtr handle);
         [DllImport("advapi32.dll",SetLastError=true)] internal static extern bool OpenProcessToken(IntPtr process,uint access,out IntPtr token);

@@ -1,6 +1,8 @@
 dist/
 tests/artifacts/
 tests/__pycache__/
+__pycache__/
+*.py[cod]
 *.user
 .release-work/
 release-artifacts/
