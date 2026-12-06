@@ -1,0 +1,7 @@
+dist/
+tests/artifacts/
+tests/__pycache__/
+*.user
+.release-work/
+release-artifacts/
+**/settings.json
