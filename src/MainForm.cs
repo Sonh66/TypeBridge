@@ -11,14 +11,14 @@ namespace TypeBridge
 {
     public sealed class Preferences
     {
-        public int Mode,Source,Hotkey,KeyDelay=25,StartDelay=3,LineDelay;
+        public int Source,Hotkey,KeyDelay=25,StartDelay=3,LineDelay;
         public bool NewlinesAsSpaces,TabsAsSpaces=true,AppendEnter;
     }
     internal sealed class MainForm : Form
     {
         private readonly TextBox preview=new TextBox();
         private readonly Label status=new Label(), hint=new Label(), count=new Label();
-        private readonly ComboBox source=new ComboBox(), mode=new ComboBox(), hotkey=new ComboBox();
+        private readonly ComboBox source=new ComboBox(), hotkey=new ComboBox();
         private readonly NumericUpDown keyDelay=new NumericUpDown(), startDelay=new NumericUpDown(), lineDelay=new NumericUpDown();
         private readonly CheckBox newlines=new CheckBox(), tabs=new CheckBox(), append=new CheckBox();
         private readonly Button read=new Button(), start=new Button(), pick=new Button(), stop=new Button();
@@ -57,10 +57,7 @@ namespace TypeBridge
             hotkey.Name="Hotkey"; hotkey.DropDownStyle=ComboBoxStyle.DropDownList; hotkey.Width=145;
             hotkey.Items.AddRange(new object[]{"Ctrl + Alt + V","F8","Ctrl + Shift + F8"});
             hotkey.SelectedIndexChanged+=delegate { if(!loading) { RegisterShortcut(); SaveSettings(); } };
-            mode.Name="Mode"; mode.DropDownStyle=ComboBoxStyle.DropDownList; mode.Width=255;
-            mode.Items.AddRange(new object[]{"VNC 按键模式","Unicode 文字模式"});
-            mode.SelectedIndexChanged+=delegate { UpdateHint(); SaveSettings(); };
-            row1.Controls.Add(mode);
+            row1.Controls.Add(new Label { Text="自动识别目标",AutoSize=true,Padding=new Padding(0,6,20,0) });
             row1.Controls.Add(new Label { Text="启动 / 停止",AutoSize=true,Padding=new Padding(6,6,0,0) }); row1.Controls.Add(hotkey); layout.Controls.Add(row1,0,4);
             var row2=Flow();
             SetupNumber(keyDelay,"KeyDelay",0,1000,25); SetupNumber(startDelay,"StartDelay",0,60,3); SetupNumber(lineDelay,"LineDelay",0,60000,0);
@@ -110,7 +107,7 @@ namespace TypeBridge
         private void SetupNumber(NumericUpDown n,string name,int min,int max,int value) { n.Name=name; n.AccessibleName=name; n.Minimum=min; n.Maximum=max; n.Value=value; n.Width=78; n.ValueChanged+=delegate { SaveSettings(); }; }
         private static void AddNumber(FlowLayoutPanel row,string title,NumericUpDown n) { row.Controls.Add(new Label { Text=title,AutoSize=true,Padding=new Padding(0,5,0,0) }); row.Controls.Add(n); }
         private void Status(string text,bool error) { status.Text=text; status.ForeColor=error?Color.FromArgb(160,30,30):SystemColors.ControlText; }
-        private void UpdateHint() { hint.Text=mode.SelectedIndex==0?"按键模式遇到无法映射的字符会报错。换行会按回车。":"Unicode 适合本机中文；控制台兼容性未验证。换行会按回车。"; }
+        private void UpdateHint() { hint.Text="自动识别目标。虚拟机需先点入内部输入框；保留换行会按回车。"; }
         private void Restore() { Show(); WindowState=FormWindowState.Normal; Activate(); }
         private void RegisterShortcut()
         {
@@ -163,7 +160,7 @@ namespace TypeBridge
         }
         private void LockControls(bool locked)
         {
-            foreach(Control c in new Control[]{source,mode,hotkey,keyDelay,startDelay,lineDelay,newlines,tabs,append,preview,read,start,pick}) c.Enabled=!locked;
+            foreach(Control c in new Control[]{source,hotkey,keyDelay,startDelay,lineDelay,newlines,tabs,append,preview,read,start,pick}) c.Enabled=!locked;
             stop.Enabled=locked;
         }
         private async Task BeginRun(bool chooseClick)
@@ -174,7 +171,7 @@ namespace TypeBridge
                 pendingText=source.SelectedIndex==0?ReadClipboard():preview.Text;
                 if(pendingText.Length==0) throw new InvalidOperationException("没有可输入的文字。");
                 if(pendingText.Length>100000) throw new InvalidOperationException("单次最多 100000 个 UTF-16 单元，请分段输入。");
-                pendingOptions=new TypingOptions { Mode=(InputMode)mode.SelectedIndex,KeyDelayMs=(int)keyDelay.Value,LineDelayMs=(int)lineDelay.Value,NewlinesAsSpaces=newlines.Checked,TabsAsSpaces=tabs.Checked,AppendEnter=append.Checked };
+                pendingOptions=new TypingOptions { KeyDelayMs=(int)keyDelay.Value,LineDelayMs=(int)lineDelay.Value,NewlinesAsSpaces=newlines.Checked,TabsAsSpaces=tabs.Checked,AppendEnter=append.Checked };
                 cancellation=new CancellationTokenSource(); LockControls(true); progress.Value=0;
                 if(chooseClick) {
                     picking=true; mouseProc=MouseCallback; mouseHook=Native.SetWindowsHookEx(14,mouseProc,Native.GetModuleHandle(null),0);
@@ -199,6 +196,8 @@ namespace TypeBridge
                 token.ThrowIfCancellationRequested();
                 IntPtr target=selected==IntPtr.Zero?Native.GetForegroundWindow():selected;
                 string title=TypingEngine.CheckTarget(target);
+                TargetProfile profile=TargetProfile.Inspect(target);
+                hint.Text="已识别："+profile.Name+"。请在完成后核对目标文字。";
                 Status("向「"+title+"」提交按键；接收端内容尚未核对。",false);
                 SendReport report=await Task.Run(async delegate { return await engine.SendAsync(text,target,options,token,delegate(int done,int total) {
                     if(IsDisposed || !IsHandleCreated) return;
@@ -230,7 +229,7 @@ namespace TypeBridge
             try { if(File.Exists(settingsPath)) p=new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(settingsPath)); }
             catch(Exception ex) { Status("设置读取失败，使用默认值："+ex.Message,true); }
             if(p==null) p=new Preferences();
-            mode.SelectedIndex=Math.Max(0,Math.Min(1,p.Mode)); source.SelectedIndex=Math.Max(0,Math.Min(1,p.Source)); hotkey.SelectedIndex=Math.Max(0,Math.Min(2,p.Hotkey));
+            source.SelectedIndex=Math.Max(0,Math.Min(1,p.Source)); hotkey.SelectedIndex=Math.Max(0,Math.Min(2,p.Hotkey));
             keyDelay.Value=Math.Max(0,Math.Min(1000,p.KeyDelay)); startDelay.Value=Math.Max(0,Math.Min(60,p.StartDelay)); lineDelay.Value=Math.Max(0,Math.Min(60000,p.LineDelay));
             newlines.Checked=p.NewlinesAsSpaces; tabs.Checked=p.TabsAsSpaces; append.Checked=p.AppendEnter;
         }
@@ -238,7 +237,7 @@ namespace TypeBridge
         {
             if(loading) return;
             try {
-                var p=new Preferences { Mode=mode.SelectedIndex,Source=source.SelectedIndex,Hotkey=hotkey.SelectedIndex,KeyDelay=(int)keyDelay.Value,StartDelay=(int)startDelay.Value,LineDelay=(int)lineDelay.Value,NewlinesAsSpaces=newlines.Checked,TabsAsSpaces=tabs.Checked,AppendEnter=append.Checked };
+                var p=new Preferences { Source=source.SelectedIndex,Hotkey=hotkey.SelectedIndex,KeyDelay=(int)keyDelay.Value,StartDelay=(int)startDelay.Value,LineDelay=(int)lineDelay.Value,NewlinesAsSpaces=newlines.Checked,TabsAsSpaces=tabs.Checked,AppendEnter=append.Checked };
                 File.WriteAllText(settingsPath,new JavaScriptSerializer().Serialize(p));
             } catch(Exception ex) { Status("设置未保存："+ex.Message,true); }
         }

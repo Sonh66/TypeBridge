@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TypeBridge noVNC protocol test</title>
+<style>body{margin:0;background:#eee;font:16px system-ui}header{height:64px;padding:12px;box-sizing:border-box}#screen{width:800px;height:400px;background:#111}pre{white-space:pre-wrap;margin:12px;padding:12px;background:white}#state{color:#184}</style>
+<header>Official noVNC client → local RFB test server. <span id="state">Connecting</span></header>
+<div id="screen"></div>
+<pre id="received">Actual text decoded by the RFB test server appears here.</pre>
+<script type="module">
+import RFB from './vendor/noVNC/core/rfb.js';
+window.rfb = new RFB(document.getElementById('screen'), `ws://${location.host}/websock`);
+rfb.viewOnly=false; rfb.scaleViewport=false;
+rfb.addEventListener('connect',()=>{window.connected=true;document.getElementById('state').textContent='Connected';rfb.focus();});
+rfb.addEventListener('disconnect',e=>{document.getElementById('state').textContent='Disconnected';window.disconnected=e.detail;});
+setInterval(async()=>{const s=await(await fetch('/state')).json();document.getElementById('received').textContent=s.text;},150);
+</script>

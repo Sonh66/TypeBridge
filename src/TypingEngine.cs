@@ -7,10 +7,8 @@ using System.Threading.Tasks;
 
 namespace TypeBridge
 {
-    public enum InputMode { Physical, Unicode }
     public sealed class TypingOptions
     {
-        public InputMode Mode;
         public int KeyDelayMs=25;
         public int LineDelayMs=0;
         public bool NewlinesAsSpaces;
@@ -76,11 +74,11 @@ namespace TypeBridge
             if(scan==0) throw new InvalidOperationException("无法生成目标按键的扫描码。");
             List<Native.Input> events=new List<Native.Input>();
             // Right Alt alone: avoid a synthetic Ctrl+Alt shortcut being swallowed by the browser.
-            if(altGr) events.Add(Native.Key(0xA5,0x38,false,true));
-            if(shift) events.Add(Native.Key(0xA0,0x2A,false,false));
-            events.Add(Native.Key(vk,scan,false,extended)); events.Add(Native.Key(vk,scan,true,extended));
-            if(shift) events.Add(Native.Key(0xA0,0x2A,true,false));
-            if(altGr) events.Add(Native.Key(0xA5,0x38,true,true));
+            if(altGr) events.Add(Native.Scan(0x38,false,true));
+            if(shift) events.Add(Native.Scan(0x2A,false,false));
+            events.Add(Native.Scan(scan,false,extended)); events.Add(Native.Scan(scan,true,extended));
+            if(shift) events.Add(Native.Scan(0x2A,true,false));
+            if(altGr) events.Add(Native.Scan(0x38,true,true));
             return events.ToArray();
         }
         private static char Produced(ushort vk,ushort scan,bool shift,bool altGr,bool caps,IntPtr layout)
@@ -91,7 +89,7 @@ namespace TypeBridge
             char[] chars=new char[8]; int n=Native.ToUnicodeEx(vk,scan,state,chars,chars.Length,4,layout);
             return n==1?chars[0]:'\0';
         }
-        internal static List<Stroke> Plan(string text,TypingOptions options,IntPtr layout,bool caps,CancellationToken token)
+        internal static List<Stroke> Plan(string text,TargetProfile profile,IntPtr layout,bool caps,CancellationToken token)
         {
             List<Stroke> plan=new List<Stroke>();
             for(int i=0;i<text.Length;i++) {
@@ -101,7 +99,7 @@ namespace TypeBridge
                 else if(char.IsControl(c)) throw new InvalidOperationException("第 "+(i+1)+" 个字符为不支持的控制字符 U+"+((int)c).ToString("X4")+"，未开始输入。");
                 else {
                     short mapped=Native.VkKeyScanEx(c,layout);
-                    if(options.Mode==InputMode.Physical && mapped!=-1 && !char.IsSurrogate(c)) {
+                    if(profile.IsConsole && mapped!=-1 && !char.IsSurrogate(c)) {
                         ushort vk=(ushort)(mapped&255); int modifiers=(mapped>>8)&255;
                         bool shift=(modifiers&1)!=0, altGr=(modifiers&6)==6;
                         ushort scan=(ushort)(Native.MapVirtualKeyEx(vk,4,layout)&255);
@@ -111,7 +109,7 @@ namespace TypeBridge
                         }
                     }
                     if(events==null) {
-                        if(options.Mode==InputMode.Physical) throw new InvalidOperationException("VNC 按键模式无法映射字符 U+"+((int)c).ToString("X4")+"，整段未发送。可在本机尝试 Unicode 模式。");
+                        if(profile.IsConsole) throw new InvalidOperationException("已识别「"+profile.Name+"」，第 "+(i+1)+" 个字符 U+"+((int)c).ToString("X4")+" 无法通过当前键盘布局输入。该控制台未验证支持此类文字，整段未发送。中文需要远端文字输入支持。");
                         unicode=true;
                         if(char.IsHighSurrogate(c)) {
                             if(i+1>=text.Length||!char.IsLowSurrogate(text[i+1])) throw new InvalidOperationException("无效的 Unicode 代理对。");
@@ -147,6 +145,7 @@ namespace TypeBridge
             try {
                 if(options.KeyDelayMs<0||options.KeyDelayMs>1000||options.LineDelayMs<0||options.LineDelayMs>60000) throw new ArgumentOutOfRangeException("输入间隔超出范围。");
                 CheckTarget(target);
+                TargetProfile profile=TargetProfile.Inspect(target); result.TargetKind=profile.Name;
                 Stopwatch release=Stopwatch.StartNew();
                 while(TriggerHeld()) {
                     if(release.ElapsedMilliseconds>5000) throw new InvalidOperationException("启动快捷键或修饰键一直未松开，已停止。");
@@ -156,18 +155,19 @@ namespace TypeBridge
                 bool caps=(Native.GetKeyState(0x14)&1)!=0;
                 string normalized=Normalize(text,options);
                 if(normalized.Length==0) throw new InvalidOperationException("没有可输入的文字。");
-                List<Stroke> plan=Plan(normalized,options,layout,caps,token); result.Total=plan.Count;
+                List<Stroke> plan=Plan(normalized,profile,layout,caps,token); result.Total=plan.Count;
                 foreach(Stroke item in plan) { if(item.Unicode) result.UnicodeCharacters++; else result.PhysicalCharacters++; }
+                if(profile.IsConsole) ime=ImeScope.Prepare(target);
                 foreach(Stroke stroke in plan) {
                     token.ThrowIfCancellationRequested(); Guard(target);
                     if(Native.GetKeyboardLayout(thread)!=layout||((Native.GetKeyState(0x14)&1)!=0)!=caps) throw new InvalidOperationException("键盘布局或 CapsLock 状态发生变化，已停止。");
                     if(IsDown(0x10)||IsDown(0x11)||IsDown(0x12)||IsDown(0x5B)||IsDown(0x5C)) throw new InvalidOperationException("检测到外部修饰键，已停止。");
                     sentAny=true;
-                    try { await SendStroke(stroke,0,target,token).ConfigureAwait(false); }
+                    try { await SendStroke(stroke,profile.KeyHoldMs,target,token).ConfigureAwait(false); }
                     catch { result.PartialStroke=true; throw; }
                     result.Submitted++;
                     if(progress!=null && (result.Submitted%8==0 || result.Submitted==result.Total)) progress(result.Submitted,result.Total);
-                    int delay=options.KeyDelayMs+(stroke.Newline&&result.Submitted<result.Total?options.LineDelayMs:0);
+                    int delay=Math.Max(options.KeyDelayMs,profile.MinimumDelayMs)+(stroke.Newline&&result.Submitted<result.Total?options.LineDelayMs:0);
                     // Even at zero configured delay, yield to the input queue and
                     // cancellation hook. Do not monopolize the UI or flood it.
                     await Wait(Math.Max(1,delay),target,token).ConfigureAwait(false);
