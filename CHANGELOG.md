@@ -2,6 +2,14 @@
 
 版本采用 `主版本.次版本.修订号`：`1.3.1` 用于小修复，`1.4.0` 用于功能迭代，较大的架构或功能变化升级为 `2.0.0`。
 
+## 1.5.0
+
+- 找到并接入 VMware Workstation 自带的 `vmcli MKS sendKeySequence` 免驱键盘通道。本机窗口自动匹配唯一的运行中虚拟机，取消必须配置 VNC 的要求。
+- 通过真实 VMware BIOS 来宾串口验证英文数字、大小写、整套 ASCII 标点、换行及 Tab；Windows 命令行元字符按原文输入，不经过 shell。
+- 每个字符单独提交，支持停止、目标切换保护和错误检测。“已提交”始终不表示远端已回读确认。
+- 中文被 VMware 接口拒绝，仍未实现；实际 Windows 来宾与真实嵌套 VNC 场景尚未验证。
+- HID 驱动研究及独立实验见 `experiments/PhysicalKeyboardProbe/`，遵照用户选择未安装驱动。
+
 ## 1.4.0
 
 - 在真实 Workstation 17.6.4 中复现 1.3.0 原生 SendInput 已提交但 BIOS 来宾实际收到空内容的问题。

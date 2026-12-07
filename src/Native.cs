@@ -21,6 +21,7 @@ namespace TypeBridge
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr window,uint flags);
         [DllImport("user32.dll")] internal static extern IntPtr WindowFromPoint(Point point);
+        [DllImport("user32.dll")] internal static extern IntPtr WindowFromPhysicalPoint(Point point);
         [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
         [DllImport("user32.dll")] internal static extern IntPtr GetKeyboardLayout(uint thread);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern short VkKeyScanEx(char c,IntPtr layout);

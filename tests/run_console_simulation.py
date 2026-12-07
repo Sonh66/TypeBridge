@@ -53,7 +53,7 @@ try:
             held=[key for key in (0x10,0x11,0x12) if w.u.GetAsyncKeyState(key)&0x8000]
             item=dict(name=label,simulated_process_name=process_name,passed=actual==sample and detected and before==after and not held,expected=sample,actual=actual,detected=detected,ime_before=before,ime_after=after,modifiers_still_held=held,status=status,real_client_tested=False)
             if process_name=='vmware':
-                item.update(name='VMware_without_endpoint_explicit_refusal',expected='',passed=actual=='' and 'VMware 连接' in status,meaning='Connection requirement only; not successful guest input')
+                item.update(name='fake_VMware_without_real_host_interface_refusal',expected='',passed=actual=='' and '本机 Workstation 键盘接口' in status,meaning='A renamed receiver is not a real Workstation installation; rejection only')
             results.append(item)
             description='VMware connection-required refusal (simulated)' if process_name=='vmware' else label+' simulated console receiver'
             print(('PASS ' if item['passed'] else 'FAIL ')+description,flush=True)

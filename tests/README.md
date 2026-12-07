@@ -21,9 +21,15 @@ python tests/run_dynamic.py --preview-only --novnc-only
 python tests/run_nested_dynamic.py
 ```
 
-`run-routing.ps1` 执行生产目标识别与事件规划逻辑，独立解码扫描码并比对结果，不调用 SendInput。`run_console_simulation.py` 将本测试接收器编译成带常见客户端进程名的测试二进制，用真实 SendInput 验证自动识别、扫描码、按键释放和宿主输入法状态恢复。1.4.0 的模拟 VMware 用例改为检查没有直连配置时明确拒绝，不再表示成功键入。它们仍然是明确标识的独立 Windows 测试接收器，**不是真实 VMware、VirtualBox、Hyper-V 或原生 VNC 软件**。窗口标题始终为 TypeBridge Test Receiver，报告也明确标记 `actual_virtual_machines_tested=false`。
+`run-routing.ps1` 执行生产目标识别与事件规划逻辑，独立解码扫描码并比对结果，不调用 SendInput。`run_console_simulation.py` 将本测试接收器编译成带常见客户端进程名的测试二进制，用真实 SendInput 验证自动识别、扫描码、按键释放和宿主输入法状态恢复。1.5.0 的模拟 VMware 用例只检查改名接收器缺少真实 Workstation 接口时明确拒绝，不表示来宾输入成功。它们仍然是明确标识的独立 Windows 测试接收器，**不是真实 VMware、VirtualBox、Hyper-V 或原生 VNC 软件**。窗口标题始终为 TypeBridge Test Receiver，报告也明确标记 `actual_virtual_machines_tested=false`。
 
 ## 实际 VMware 测试
+
+1.5.0 使用 `python tests/run_vmware_cli_dynamic.py`。先正常打开独立测试虚拟机的 VMware 控制台；脚本从实际预览框和开始按钮进入产品，自动解析当前窗口对应的 VMX，真实调用 `vmcli MKS sendKeySequence`，从 BIOS 来宾串口逐字读回。9 项结果在 `artifacts/real-vmware/cli-production-report.json`；最后一项只关闭这台隔离测试 VM。此路径不使用 VNC 或安装输入驱动。中文明确记为尚不支持，拒绝检查不冒充支持。
+
+`probe_vmcli_without_vnc.py` 须在这台隔离 VM 已停止时运行。它临时禁用该 VM 的内置 VNC，验证端口不可连接后直接测试 vmcli 的实际来宾输入；结束后停止测试 VM 并恢复原配置。该项不触碰宿主键鼠，也不冒充生产界面流程。
+
+以下 RFB 说明对应历史 1.4.0，不能与 1.5.0 的默认免驱路径混为一谈。
 
 `prepare_real_vmware.py` 只在 `tests/artifacts/real-vmware/` 生成无硬盘、无网卡的独立 BIOS 测试虚拟机和 1.44MB 软盘接收器。内置 VNC 仅监听回环地址，随机密码只写入被忽略的本地配置。用安装的 `vmrun.exe` 启动这台测试 VM，并打开它的 VMware 窗口，再运行 `python tests/run_real_vmware.py`。
 

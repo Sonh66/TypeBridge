@@ -18,9 +18,11 @@ declare(u, 'EnumChildWindows', W.BOOL, W.HWND, EnumProc, W.LPARAM)
 declare(u, 'GetWindowTextW', C.c_int, W.HWND, W.LPWSTR, C.c_int)
 declare(u, 'GetClassNameW', C.c_int, W.HWND, W.LPWSTR, C.c_int)
 declare(u, 'SendMessageW', W.LPARAM, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+declare(u, 'SendMessageTimeoutW', W.LPARAM, W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, C.POINTER(C.c_size_t))
 declare(u, 'PostMessageW', W.BOOL, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
 declare(u, 'SetForegroundWindow', W.BOOL, W.HWND)
 declare(u, 'GetForegroundWindow', W.HWND)
+declare(u, 'IsWindowEnabled', W.BOOL, W.HWND)
 declare(u, 'ShowWindow', W.BOOL, W.HWND, C.c_int)
 declare(u, 'GetWindowRect', W.BOOL, W.HWND, C.POINTER(W.RECT))
 declare(u, 'SetCursorPos', W.BOOL, C.c_int, C.c_int)
@@ -35,6 +37,9 @@ declare(u, 'SetClipboardData', W.HANDLE, W.UINT, W.HANDLE)
 declare(u, 'OpenInputDesktop', W.HANDLE, W.DWORD, W.BOOL, W.DWORD)
 declare(u, 'CloseDesktop', W.BOOL, W.HANDLE)
 declare(u, 'SetThreadDpiAwarenessContext', W.HANDLE, W.HANDLE)
+# Mouse-hook positions and screenshots are physical pixels. Keep all window
+# rectangles and cursor coordinates in that same space on scaled displays.
+u.SetThreadDpiAwarenessContext(C.c_void_p(-4))
 declare(k, 'GlobalAlloc', W.HGLOBAL, W.UINT, C.c_size_t)
 declare(k, 'GlobalLock', W.LPVOID, W.HGLOBAL)
 declare(k, 'GlobalUnlock', W.BOOL, W.HGLOBAL)
@@ -86,7 +91,9 @@ def hotkey():
 def text(hwnd):
     buf = C.create_unicode_buffer(10000)
     # WM_GETTEXT also reads cross-process WinForms child control text.
-    u.SendMessageW(hwnd, 13, len(buf), C.addressof(buf))
+    result=C.c_size_t()
+    # Enumerating an unrelated hung application must not freeze all tests.
+    u.SendMessageTimeoutW(hwnd,13,len(buf),C.addressof(buf),0x22,250,C.byref(result))
     return buf.value
 
 

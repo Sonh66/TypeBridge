@@ -4,6 +4,7 @@ Requires an unlocked interactive Windows desktop. Tests temporarily use focus
 and clipboard. Test receiver restores the clipboard formats it could snapshot.
 """
 import argparse
+import ctypes
 import hashlib
 from datetime import datetime, timezone
 import json
@@ -49,6 +50,11 @@ class App:
         SETTINGS.write_text(json.dumps(p), encoding='utf-8')
         self.process = subprocess.Popen([str(ROOT / 'dist' / 'TypeBridge.exe')], cwd=ROOT)
         self.hwnd = w.find_title('TypeBridge · 剪贴板模拟输入')
+        owner=w.W.DWORD()
+        w.u.GetWindowThreadProcessId(self.hwnd,ctypes.byref(owner))
+        if owner.value!=self.process.pid:
+            self.process.terminate();self.process.wait(timeout=5)
+            raise RuntimeError('Found another TypeBridge instance; refusing to drive an unowned window')
         try:
             poll(lambda: any('快捷键已注册' in w.text(h) or '注册快捷键失败' in w.text(h) or '无法安装 Esc' in w.text(h) for h in w.windows(self.hwnd)))
             self.status_hwnd = next(h for h in w.windows(self.hwnd) if '快捷键已注册' in w.text(h) or '注册快捷键失败' in w.text(h) or '无法安装 Esc' in w.text(h))
@@ -62,7 +68,8 @@ class App:
         return w.text(self.status_hwnd)
 
     def done(self, timeout=12):
-        return poll(lambda: (s if s.startswith(('已停止：', '已取消', '未开始输入：', '剪贴板中没有')) or ('请核对目标文字' in s) else None) if (s := self.status()) else None, timeout)
+        start_button=w.child(self.hwnd,'倒计时后输入')
+        return poll(lambda: (s if w.u.IsWindowEnabled(start_button) and (s.startswith(('已停止：', '已取消', '未开始输入：', '剪贴板中没有')) or ('请核对目标文字' in s)) else None) if (s := self.status()) else None, timeout)
 
     def button(self, label):
         h = w.child(self.hwnd, label)

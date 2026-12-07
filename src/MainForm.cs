@@ -117,7 +117,7 @@ namespace TypeBridge
         private void SetupNumber(NumericUpDown n,string name,int min,int max,int value) { n.Name=name; n.AccessibleName=name; n.Minimum=min; n.Maximum=max; n.Value=value; n.Width=78; n.ValueChanged+=delegate { SaveSettings(); }; }
         private static void AddNumber(FlowLayoutPanel row,string title,NumericUpDown n) { row.Controls.Add(new Label { Text=title,AutoSize=true,Padding=new Padding(0,5,0,0) }); row.Controls.Add(n); }
         private void Status(string text,bool error) { status.Text=text; status.ForeColor=error?Color.FromArgb(160,30,30):SystemColors.ControlText; }
-        private void UpdateHint() { hint.Text=vmwareEndpoint==null?"自动识别目标。VMware 请先设置宿主机内置 VNC 连接；VNC 内再开虚拟机请点入最内层输入框。":"VMware 直连目标："+vmwareEndpoint.ServerName+"。点击 VMware / VNC 窗口时会发送到这台虚拟机，请确认最内层输入位置。"; }
+        private void UpdateHint() { hint.Text=vmwareEndpoint==null?"自动识别目标。VMware 自动匹配当前虚拟机，使用本机自带的免驱键盘接口。":"VNC 兼容连接目标："+vmwareEndpoint.ServerName+"。请确认最内层输入位置。"; }
         private void Restore() { Show(); WindowState=FormWindowState.Normal; Activate(); }
         private void RegisterShortcut()
         {
@@ -151,7 +151,7 @@ namespace TypeBridge
         {
             if(code>=0 && wParam.ToInt32()==0x202 && picking) {
                 var data=(Native.MouseHookData)Marshal.PtrToStructure(lParam,typeof(Native.MouseHookData));
-                IntPtr target=Native.GetAncestor(Native.WindowFromPoint(data.point),2);
+                IntPtr target=Native.GetAncestor(Native.WindowFromPhysicalPoint(data.point),2);
                 picking=false; RemoveMouseHook();
                 BeginInvoke(new Action(async delegate { await Run(pendingText,pendingOptions,target); }));
             }
@@ -205,20 +205,27 @@ namespace TypeBridge
                 if(selected!=IntPtr.Zero) await Task.Delay(100,token);
                 token.ThrowIfCancellationRequested();
                 IntPtr target=selected==IntPtr.Zero?Native.GetForegroundWindow():selected;
+                Status("正在识别目标和准备输入…",false);
                 TargetProfile profile=TargetProfile.Inspect(target);
-                bool direct=vmwareEndpoint!=null && (profile.IsVmware||profile.IsVnc);
-                string title=TypingEngine.CheckTarget(target,!direct);
-                if(profile.IsVmware && !direct) throw new InvalidOperationException("VMware 原生控制台可能不接收 Windows 模拟按键。请点「VMware 连接…」设置这台虚拟机的宿主机内置 VNC 接口，当前未发送。");
+                VmwareCliTarget cliTarget=null;
+                if(profile.IsVmware) {
+                    VmwareCliKeyboard.Validate(TypingEngine.Normalize(text,options));
+                    cliTarget=await VmwareCliKeyboard.ResolveAsync(target,token);
+                }
+                bool direct=cliTarget==null && vmwareEndpoint!=null && profile.IsVnc;
+                string title=TypingEngine.CheckTarget(target,!direct&&cliTarget==null);
                 if(direct) RfbKeyboardClient.GuardTarget(target,vmwareEndpoint.ServerName,profile.IsVmware);
-                hint.Text="已识别："+profile.Name+"。请在完成后核对目标文字。";
+                hint.Text="已识别："+profile.Name+" · "+title+"。请在完成后核对目标文字。";
                 if(direct) hint.Text="VMware 内置 VNC 直连："+vmwareEndpoint.ServerName+"。仅英文数字和 ASCII 标点已验证；中文尚未实现。";
+                if(cliTarget!=null) hint.Text="VMware 免驱键盘接口："+cliTarget.Name+"。已自动匹配目标；中文尚未实现。";
                 Status("向「"+title+"」提交按键；接收端内容尚未核对。",false);
                 Action<int,int> onProgress=delegate(int done,int total) {
                     if(IsDisposed || !IsHandleCreated) return;
                     BeginInvoke(new Action(delegate { progress.Maximum=Math.Max(1,total); progress.Value=Math.Min(done,progress.Maximum); status.Text="已提交 "+done+" / "+total+" 个字符；尚未核对接收端。"; }));
                 };
                 SendReport report;
-                if(direct) {
+                if(cliTarget!=null) report=await VmwareCliKeyboard.SendAsync(text,cliTarget,target,options,token,onProgress);
+                else if(direct) {
                     RfbKeyboardClient.ValidateText(TypingEngine.Normalize(text,options));
                     using(var client=new RfbKeyboardClient()) {
                         await client.ConnectAsync(vmwareEndpoint,token);
