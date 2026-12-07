@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\tests\artifacts\hid-research\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

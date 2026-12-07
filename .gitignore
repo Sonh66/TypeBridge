@@ -7,3 +7,5 @@ __pycache__/
 .release-work/
 release-artifacts/
 **/settings.json
+experiments/**/obj/
+experiments/**/bin/

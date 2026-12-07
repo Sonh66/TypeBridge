@@ -1,0 +1,153 @@
+{
+  "date": "2026-12-07",
+  "host_build": "26200.9457",
+  "vmware_version": "17.6.4",
+  "local_actual_receiver": [
+    {
+      "backend": "sendinput_vk",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 16,
+      "raw_nonzero_device_events": 0,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    },
+    {
+      "backend": "sendinput_scan",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 16,
+      "raw_nonzero_device_events": 0,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    },
+    {
+      "backend": "keybd_event",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 16,
+      "raw_nonzero_device_events": 0,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    },
+    {
+      "backend": "winrt_vk",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 16,
+      "raw_nonzero_device_events": 16,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    },
+    {
+      "backend": "winrt_scan",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 16,
+      "raw_nonzero_device_events": 16,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    },
+    {
+      "backend": "winrt_unicode",
+      "expected": "probe123",
+      "actual": "probe123",
+      "text_matches": true,
+      "raw_input_registered": true,
+      "raw_event_count": 0,
+      "raw_nonzero_device_events": 0,
+      "injected_hook_events": 0,
+      "total_hook_events": 0,
+      "hook_installed": true,
+      "hook_error": 0,
+      "sender_error": null,
+      "real_vmware_tested": false
+    }
+  ],
+  "actual_vmware_bios_receiver": [
+    {
+      "backend": "sendinput_vk",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": true,
+      "block_reason": "System.InvalidOperationException: 目标窗口已改变，已停止，防止输入到其他窗口。"
+    },
+    {
+      "backend": "sendinput_scan",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": false,
+      "block_reason": null
+    },
+    {
+      "backend": "keybd_event",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": false,
+      "block_reason": null
+    },
+    {
+      "backend": "winrt_vk",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": false,
+      "block_reason": null
+    },
+    {
+      "backend": "winrt_scan",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": false,
+      "block_reason": null
+    },
+    {
+      "backend": "winrt_unicode",
+      "expected": "probe123",
+      "actual": "",
+      "received_expected_text": false,
+      "sender_blocked": false,
+      "block_reason": null
+    }
+  ],
+  "hardware_hid_driver_installed": false,
+  "hardware_hid_vmware_verified": false,
+  "windows_guest_verified": false,
+  "universal_chinese_verified": false,
+  "low_level_hook_conclusion": "No hook callbacks observed; no conclusion about injected flags",
+  "probe_sha256": "e0ed7b2945df6f779d271fd74e4bcf43747d7d0c83f9e7de581cacfa56a2f150"
+}
